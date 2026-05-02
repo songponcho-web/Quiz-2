@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมควิซการปฏิสนธิซ้อน</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #2d5a27;
+            --correct-color: #4CAF50;
+            --wrong-color: #f44336;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), 
+                        url('background.jpg') center/cover fixed;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            text-shadow: 2px 2px 0 #fff;
+            text-align: center;
+        }
+
+        .score-board {
+            background: #fff;
+            padding: 10px 30px;
+            border-radius: 50px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .quiz-container {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 40px;
+            border-radius: 25px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            border: 2px solid var(--primary-color);
+        }
+
+        .question-text {
+            font-size: 1.6rem;
+            margin-bottom: 30px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+        }
+
+        .options {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .btn-opt {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: 3px solid var(--primary-color);
+            border-radius: 15px;
+            cursor: pointer;
+            background: white;
+            color: var(--primary-color);
+            transition: all 0.2s;
+            width: 180px;
+        }
+
+        .btn-opt:hover {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        /* คลาสสำหรับเฉลยสี */
+        .correct-ans { background: var(--correct-color) !important; color: white !important; border-color: var(--correct-color) !important; }
+        .wrong-ans { background: var(--wrong-color) !important; color: white !important; border-color: var(--wrong-color) !important; }
+
+        #next-btn {
+            padding: 12px 40px;
+            font-size: 1.1rem;
+            background: #666;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            display: none; /* ซ่อนไว้จนกว่าจะตอบ */
+        }
+
+        #next-btn.active { display: inline-block; background: var(--primary-color); }
+
+        .result-msg {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+            height: 30px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="score-board">คะแนนสะสม: <span id="score">0</span></div>
+
+    <div class="quiz-container" id="quiz-box">
+        <div id="q-number" style="color: #888; margin-bottom: 10px;">ข้อที่ 1</div>
+        <div class="question-text" id="question">คำถามกำลังโหลด...</div>
+        
+        <div class="options">
+            <button class="btn-opt" onclick="answer(true)">ถูกต้อง</button>
+            <button class="btn-opt" onclick="answer(false)">ไม่ถูกต้อง</button>
+        </div>
+
+        <div class="result-msg" id="msg"></div>
+        <button id="next-btn" onclick="nextQuestion()">ข้อถัดไป</button>
+    </div>
+
+    <script>
+        const sndCorrect = new Audio('correct.mp3');
+        const sndWrong = new Audio('wrong.mp3');
+        const sndClick = new Audio('click.mp3');
+
+        let currentScore = 0;
+        let currentIndex = 0;
+        let isAnswered = false;
+
+        // คลังคำถาม
+        const questions = [
+            { text: "การปฏิสนธิซ้อนเกิดขึ้นในพืชดอกเท่านั้น", ans: true },
+            { text: "สเปิร์มตัวที่ 1 ผสมกับเซลล์ไข่ได้เป็น เอนโดสเปิร์ม", ans: false },
+            { text: "สเปิร์มตัวที่ 2 ผสมกับ โพลาร์นิวเคลียส ได้เป็นไซโกต", ans: false },
+            { text: "ไซโกตจะพัฒนาไปเป็นต้นอ่อน (Embryo)", ans: true },
+            { text: "เอนโดสเปิร์มมีจำนวนชุดโครโมโซมเป็น 3n", ans: true },
+            { text: "การปฏิสนธิซ้อนทำให้ได้ทั้งต้นอ่อนและอาหารเลี้ยงต้นอ่อน", ans: true }
+        ];
+
+        function loadQuestion() {
+            isAnswered = false;
+            const q = questions[currentIndex];
+            document.getElementById('q-number').innerText = `ข้อที่ ${currentIndex + 1} / ${questions.length}`;
+            document.getElementById('question').innerText = q.text;
+            document.getElementById('msg').innerText = "";
+            document.getElementById('next-btn').classList.remove('active');
+            
+            // ล้างสีปุ่ม
+            const btns = document.querySelectorAll('.btn-opt');
+            btns.forEach(b => b.className = 'btn-opt');
+        }
+
+        function answer(userAns) {
+            if (isAnswered) return; // ป้องกันการกดซ้ำ
+            isAnswered = true;
+
+            const q = questions[currentIndex];
+            const btns = document.querySelectorAll('.btn-opt');
+            const msg = document.getElementById('msg');
+            const scoreDisplay = document.getElementById('score');
+
+            if (userAns === q.ans) {
+                // ตอบถูก
+                sndCorrect.play().catch(()=>{});
+                currentScore += 10;
+                msg.innerText = "✨ ถูกต้อง! รับ 10 คะแนน";
+                msg.className = "result-msg success";
+                confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } });
+                
+                // ใส่สีปุ่มที่กด (สีเขียว)
+                event.target.classList.add('correct-ans');
+            } else {
+                // ตอบผิด
+                sndWrong.play().catch(()=>{});
+                currentScore -= 5;
+                msg.innerText = "❌ ผิด! หัก 5 คะแนน";
+                msg.className = "result-msg error";
+                
+                // ใส่สีปุ่มที่กด (สีแดง) และเฉลยปุ่มที่ถูก
+                event.target.classList.add('wrong-ans');
+                btns.forEach(b => {
+                    if ((b.innerText === "ถูกต้อง" && q.ans === true) || 
+                        (b.innerText === "ไม่ถูกต้อง" && q.ans === false)) {
+                        b.classList.add('correct-ans');
+                    }
+                });
+            }
+
+            scoreDisplay.innerText = currentScore;
+            document.getElementById('next-btn').classList.add('active');
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < questions.length) {
+                loadQuestion();
+            } else {
+                // จบเกม
+                document.getElementById('quiz-box').innerHTML = `
+                    <h2>จบเกม!</h2>
+                    <p style="font-size: 1.5rem;">คะแนนรวมของคุณคือ: <b style="color:var(--primary-color)">${currentScore}</b> คะแนน</p>
+                    <button onclick="location.reload()" style="padding:10px 30px; border-radius:20px; cursor:pointer;">เล่นใหม่อีกครั้ง</button>
+                `;
+            }
+        }
+
+        // เริ่มเกม
+        loadQuestion();
+    </script>
+</body>
+</html>

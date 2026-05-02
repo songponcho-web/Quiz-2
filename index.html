@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>คำถามวัดความเเม่นยำการปฏิสนธิซ้อน</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --primary-color: #2d5a27;
+            --correct-color: #4CAF50;
+            --wrong-color: #f44336;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), 
+                        url('background.jpg') center/cover fixed;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            text-shadow: 2px 2px 0 #fff;
+            text-align: center;
+        }
+
+        .score-board {
+            background: #fff;
+            padding: 10px 30px;
+            border-radius: 50px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .quiz-container {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 40px;
+            border-radius: 25px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            border: 2px solid var(--primary-color);
+        }
+
+        .question-text {
+            font-size: 1.6rem;
+            margin-bottom: 30px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+        }
+
+        .options {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .btn-opt {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: 3px solid var(--primary-color);
+            border-radius: 15px;
+            cursor: pointer;
+            background: white;
+            color: var(--primary-color);
+            transition: all 0.2s;
+            width: 180px;
+        }
+
+        .btn-opt:hover {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        /* คลาสสำหรับเฉลยสี */
+        .correct-ans { background: var(--correct-color) !important; color: white !important; border-color: var(--correct-color) !important; }
+        .wrong-ans { background: var(--wrong-color) !important; color: white !important; border-color: var(--wrong-color) !important; }
+
+        #next-btn {
+            padding: 12px 40px;
+            font-size: 1.1rem;
+            background: #666;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            display: none; /* ซ่อนไว้จนกว่าจะตอบ */
+        }
+
+        #next-btn.active { display: inline-block; background: var(--primary-color); }
+
+        .result-msg {
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+            height: 30px;
+        }
+    </style>
+</head>
+<body>
+<h1>คำถามวัดความเเม่นยำ เรื่อง การปฏิสนธิซ้อนของพืชดอก</h1>
+
+
+    <div class="score-board">คะแนนสะสม: <span id="score">0</span></div>
+
+    <div class="quiz-container" id="quiz-box">
+        <div id="q-number" style="color: #888; margin-bottom: 10px;">ข้อที่ 1</div>
+        <div class="question-text" id="question">คำถามกำลังโหลด...</div>
+        
+        <div class="options">
+            <button class="btn-opt" onclick="answer(true)">ถูกต้อง</button>
+            <button class="btn-opt" onclick="answer(false)">ไม่ถูกต้อง</button>
+        </div>
+
+        <div class="result-msg" id="msg"></div>
+        <button id="next-btn" onclick="nextQuestion()">ข้อถัดไป</button>
+    </div>
+
+    <script>
+        const sndCorrect = new Audio('correct.mp3');
+        const sndWrong = new Audio('wrong.mp3');
+        const sndClick = new Audio('click.mp3');
+
+        let currentScore = 0;
+        let currentIndex = 0;
+        let isAnswered = false;
+
+        // คลังคำถาม
+        const questions = [
+            { text: "ในการปฏิสนธิซ้อน สเปิร์มนิวเคลียสตัวที่ 1 จะเข้าผสมกับเซลล์ไข่ (Egg cell) เพื่อเจริญไปเป็นไซโกต (Zygote)", ans: true },
+            { text: "การปฏิสนธิซ้อน (Double Fertilization) เป็นลักษณะเฉพาะที่พบได้ในพืชทุกชนิด รวมถึงมอสและเฟิน", ans: false },
+            { text: "สเปิร์มนิวเคลียสตัวที่ 2 จะเข้าผสมกับโพลาร์นิวเคลียส (Polar nuclei) เพื่อเจริญไปเป็นเอนโดสเปิร์ม (Endosperm) ซึ่งมีจำนวนชุดโครโมโซมเป็น 2n", ans: false },
+            { text: "หากพืชชนิดหนึ่งมีโครโมโซมร่างกาย 30 เเท่ง ภายในเอนโดสเปิร์มจะมีโครโมโซม 45 เเท่ง", ans: true },
+            { text: "การงอกของหลอดละอองเรณู (Pollen tube) ลงไปในก้านเกสรเพศเมียถูกควบคุมโดยทิวบ์นิวเคลียส (Tube nucleus)", ans: true },
+            { text: "หากสเปิร์มนิวเคลียสในหลอดละอองเรณูยังแบ่งตัวไม่เสร็จสิ้น มันจะมาแบ่งตัวแบบไมโทซิสได้อีกครั้งในขณะที่หลอดละอองเรณูกำลังงอก", ans: true },
+            { text: "ในถุงเอ็มบริโอ (Embryo sac) เซลล์ที่ทำหน้าที่ดึงดูดหลอดละอองเรณูให้เข้ามาปฏิสนธิคือเซลล์แอนติโพแดล (Antipodals)", ans: false },
+            { text: "หลังจากการปฏิสนธิซ้อนเสร็จสิ้น ส่วนของ ออวุล (Ovule) จะเจริญเติบโตต่อไปกลายเป็น เมล็ด (Seed)", ans: true },
+            { text: "สเปิร์มนิวเคลียสทั้ง 2 ตัวที่เข้ามาในถุงเอ็มบริโอ มีลักษณะทางพันธุกรรมที่เหมือนกันทุกประการ", ans: true },
+            { text: "การปฏิสนธิระหว่างสเปิร์มนิวเคลียสกับโพลาร์นิวเคลียส จะได้ เอนโดสเปิร์ม ซึ่งทำหน้าที่เป็นแหล่งอาหารสะสมให้แก่ต้นอ่อนในพืชดอกทุกชนิด", ans: true },
+            { text: "รูไมโครไพล์ (Micropyle) นอกจากจะเป็นทางเข้าของหลอดละอองเรณูแล้ว ยังเป็นช่องทางให้น้ำและอากาศเข้าสู่เมล็ดในขณะที่เริ่มการงอกอีกด้วย", ans: true },
+            { text: "รูไมโครไพล์ (Micropyle) นอกจากจะเป็นทางเข้าของหลอดละอองเรณูแล้ว ยังเป็นช่องทางให้น้ำและอากาศเข้าสู่เมล็ดในขณะที่เริ่มการงอกอีกด้วย", ans: true },
+            { text: "ถ้าพืชต้นหนึ่งมีโครโมโซมในเซลล์ใบเป็น 20 แท่ง (2n = 20) เซลล์เอนโดสเปิร์มของพืชต้นนี้จะมีโครโมโซมทั้งหมด 60 แท่ง", ans: false },
+            { text: "หากเซลล์ในอับเรณู (Microspore Mother Cell) มีโครโมโซม 24 แท่ง หลังจากเกิดการปฏิสนธิซ้อนตามปกติ เซลล์เอนโดสเปิร์มที่เกิดขึ้นจะมีโครโมโซม 36 แท่ง", ans: true },
+            { text: "ในพืชชนิดหนึ่งที่มีระบบการสืบพันธุ์ปกติ หากตรวจพบว่าเซลล์ในชั้นเอนโดสเปิร์มมีโครโมโซม 30 แท่ง จะสามารถสรุปได้ว่าเซลล์ที่ทำหน้าที่สร้างละอองเรณู (Microspore Mother Cell) ของพืชต้นนี้มีโครโมโซม 20 แท่ง", ans: true },
+            { text: "ในพืชดอกบางชนิดที่เมล็ดไม่มีเอนโดสเปิร์มเมื่อแก่ (เช่น ถั่ว) แสดงว่าพืชกลุ่มนี้มีการปฏิสนธิเพียงครั้งเดียวคือสเปิร์มผสมกับไข่เท่านั้น", ans: false },
+            { text: "พืชที่มีจำนวนโครโมโซมในราก 20 แท่ง จะมีจำนวนโครโมโซมใน เอนโดสเปิร์ม ทั้งหมด 60 แท่ง", ans: false },
+            { text: "สเปิร์มนิวเคลียสตัวที่ 1 และตัวที่ 2 ในหลอดเรณูเดียวกัน มีจำนวนโครโมโซมเท่ากันเสมอ", ans: true },        
+            { text: "การปฏิสนธิซ้อนจะเกิดขึ้นสมบูรณ์ได้ รังไข่ ต้องมีเพียง 1 ออวุล เท่านั้น", ans: false },
+            { text: "หลังการปฏิสนธิซ้อน ผนังรังไข่ จะเจริญไปเป็น เปลือกเมล็ด", ans: false },
+            { text: "ไซโกต (2n) จะแบ่งเซลล์แบบไมโทซิสต่อไปเพื่อพัฒนาเป็น เอ็มบริโอ (ต้นอ่อน)", ans: true },
+            { text: "การปฏิสนธิซ้อนจะเกิดขึ้นสมบูรณ์ได้ ต้องใช้สเปิร์มนิวเคลียสทั้งหมด 3 ตัว เข้าไปในถุงเอ็มบริโอ", ans: false },
+            { text: "รูไมโครไพล์ (Micropyle) คือตำแหน่งที่หลอดละอองเรณูงอกเข้าไปเพื่อปล่อยสเปิร์ม", ans: true },
+            { text: "ในพืชดอก การถ่ายละอองเรณู (Pollination) และการปฏิสนธิ (Fertilization) คือกระบวนการเดียวกันที่เกิดขึ้นพร้อมกัน", ans: false },
+            { text: "หากฉีดสารยับยั้งการแบ่งเซลล์แบบไมโทซิส ใส่หลอดละอองเรณูที่กำลังงอก จะส่งผลให้มีสเปิร์มไม่เพียงพอต่อการปฏิสนธิซ้อน", ans: true },
+            { text: "ผลไม้ที่มีหลายเมล็ด เช่น แตงโม เกิดจากการปฏิสนธิซ้อนเพียงครั้งเดียว แต่ได้ไซโกตหลายอัน", ans: false },
+            { text: "หากไม่มีกระบวนการสร้าง หลอดละอองเรณู (Pollen Tube) สเปิร์มของพืชดอกจะไม่สามารถเดินทางไปถึงเซลล์ไข่ได้เอง", ans: true },
+            { text: "เมื่อเกิดการปฏิสนธิซ้อนเเล้ว ผนังออวุลจะพัฒนาเป็นเปลือกเมล็ด", ans: true }
+        ];
+// ฟังก์ชันสำหรับสลับลำดับคำถามแบบสุ่ม
+function shuffleQuestions() {
+    questions.sort(() => Math.random() - 0.5);
+}
+        function loadQuestion() {
+            isAnswered = false;
+            const q = questions[currentIndex];
+            document.getElementById('q-number').innerText = `ข้อที่ ${currentIndex + 1} / ${questions.length}`;
+            document.getElementById('question').innerText = q.text;
+            document.getElementById('msg').innerText = "";
+            document.getElementById('next-btn').classList.remove('active');
+
+            // ล้างสีปุ่ม
+            const btns = document.querySelectorAll('.btn-opt');
+            btns.forEach(b => b.className = 'btn-opt');
+        }
+
+        function answer(userAns) {
+            if (isAnswered) return; // ป้องกันการกดซ้ำ
+            isAnswered = true;
+
+            const q = questions[currentIndex];
+            const btns = document.querySelectorAll('.btn-opt');
+            const msg = document.getElementById('msg');
+            const scoreDisplay = document.getElementById('score');
+
+            if (userAns === q.ans) {
+                // ตอบถูก
+                sndCorrect.play().catch(()=>{});
+                currentScore += 10;
+                msg.innerText = "✨ ถูกต้อง! รับ 10 คะแนน";
+                msg.className = "result-msg success";
+                confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } });
+                
+                // ใส่สีปุ่มที่กด (สีเขียว)
+                event.target.classList.add('correct-ans');
+            } else {
+                // ตอบผิด
+                sndWrong.play().catch(()=>{});
+                currentScore -= 5;
+                msg.innerText = "❌ ผิด! หัก 5 คะแนน";
+                msg.className = "result-msg error";
+                
+                // ใส่สีปุ่มที่กด (สีแดง) และเฉลยปุ่มที่ถูก
+                event.target.classList.add('wrong-ans');
+                btns.forEach(b => {
+                    if ((b.innerText === "ถูกต้อง" && q.ans === true) || 
+                        (b.innerText === "ไม่ถูกต้อง" && q.ans === false)) {
+                        b.classList.add('correct-ans');
+                    }
+                });
+            }
+
+            scoreDisplay.innerText = currentScore;
+            document.getElementById('next-btn').classList.add('active');
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            if (currentIndex < questions.length) {
+                loadQuestion();
+            } else {
+                // จบเกม
+                document.getElementById('quiz-box').innerHTML = `
+                    <h2>จบเกม!</h2>
+                    <p style="font-size: 1.5rem;">คะแนนรวมของคุณคือ: <b style="color:var(--primary-color)">${currentScore}</b> คะแนน</p>
+                    <button onclick="location.reload()" style="padding:10px 30px; border-radius:20px; cursor:pointer;">เล่นใหม่อีกครั้ง</button>
+                `;
+            }
+        }
+
+// เรียกสุ่มคำถามก่อน แล้วค่อยเริ่มโหลดข้อแรก
+shuffleQuestions(); 
+loadQuestion();
+    </script>
+</body>
+</html>
